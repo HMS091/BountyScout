@@ -1,71 +1,84 @@
-# 🎯 Bounty Scout: Hourly Notification System
+# BountyScout 🕵️
 
-A lightweight, state-tracking GitHub bounty scanner that runs **hourly**, searches for new open bounties, filters out competitive/crypto spam, and alerts you instantly.
+Automated GitHub bounty scanner that monitors repositories for new bounty opportunities and creates GitHub Issues with the results.
 
-Since it tracks seen bounty URLs, **it will only notify you once per bounty** (no spam).
+## Features
 
----
+- Scans multiple GitHub repositories for open bounty issues
+- Tracks previously seen bounties to avoid duplicates
+- Creates a summary issue with all new findings
+- Configurable scan frequency via GitHub Actions
 
-## 🚀 How It Works
+## Setup
 
-1. **GitHub Action Scheduled Trigger:** Runs automatically at minute `0` of every hour.
-2. **Scouts GitHub:** Queries active bounty search keywords using the GitHub Search API.
-3. **Triages Candidates:** Skips pull requests, already-assigned issues, overcrowded threads (>25 comments), and crypto-related spam.
-4. **State Machine Comparison:** Composed against `seen_bounties.json` to extract strictly **new** opportunities.
-5. **Instant Notifications:** Dispatches updates through your preferred channel (GitHub Issues, Telegram, or Discord).
-6. **Persists State:** Saves the updated seen list back to the repository so you don't receive duplicate alerts on the next run.
+1. **Fork this repository**
+2. **Add Repository Secrets** (Settings → Secrets and variables → Actions):
+   - `GH_TOKEN`: A GitHub Personal Access Token with `repo` and `issues:write` scopes
+   - `REPOS_TO_SCAN`: Comma-separated list of repositories to scan (e.g., `Scottcjn/rustchain-bounties,UnitOneAI/SecuritySkills,Vonage/vonage-media-transformers-samples`)
+3. **Enable GitHub Actions** in your fork
+4. The workflow runs automatically every 6 hours, or you can trigger it manually from the Actions tab
 
----
+## Configuration
 
-## 🛠️ Step-by-Step Setup
+### Environment Variables
 
-### 1. Repository File Structure
-```text
-BountyScout/
-├── .github/
-│   └── workflows/
-│       └── bounty-scout.yml      # GitHub Actions workflow (hourly schedule)
-├── scout_bounties.py              # Core scout + notification script
-├── seen_bounties.json             # Auto-created on first run (state persistence)
-└── README.md
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `GH_TOKEN` | Yes | GitHub token for API access |
+| `REPOS_TO_SCAN` | Yes | Comma-separated list of repos to monitor |
+| `ISSUE_TITLE` | No | Custom title for the summary issue (default: "🎯 Bounty Alert: {count} New Opportunities Found") |
+
+### Scan Labels
+
+The scanner looks for issues with these labels by default:
+- `bounty`
+- `help wanted`
+- `good first issue`
+
+You can customize this by modifying `BOUNTY_LABELS` in `scout_bounties.py`.
+
+## How It Works
+
+1. The GitHub Action runs `scout_bounties.py`
+2. For each configured repository, it fetches open issues with bounty-related labels
+3. New issues (not in `seen_bounties.json`) are collected
+4. A summary issue is created in this repository with:
+   - Scan timestamp
+   - List of new bounties with links, comments count, and last update time
+5. `seen_bounties.json` is updated to prevent duplicate reports
+
+## Example Output
+
+An issue will be created with content like:
+
+```
+### Active Bounty Scan Results
+
+**Scan Time:** 2026-06-03 18:42 UTC
+
+#### 1. [[CLAIM] Code review bounty - RustChain PR #6833](https://github.com/Scottcjn/rustchain-bounties/issues/13042)
+- **Repository:** Scottcjn/rustchain-bounties
+- **Comments:** 0
+- **Last Updated:** 2026-06-03T18:39:36Z
+
+...
 ```
 
-### 2. Choose Your Notification Method
+## Development
 
-#### 📬 Option A: Native GitHub Issues (Zero Setup - Recommended)
-The script will automatically open a structured issue labeled `bounty-alert` in your own repository containing links to the new opportunities.
-- **Why it's great:** Zero setup! You will get an email and/or mobile push notification directly from the GitHub app if you are watching your repository.
-- **Setup:** None required. The built-in `GITHUB_TOKEN` handles everything.
+### Prerequisites
 
----
+- Python 3.8+
+- `pip install requests`
 
-#### 💬 Option B: Telegram Channel/Chat Alerts
-The scout will send markdown alerts directly to your Telegram chat or channel.
+### Local Testing
 
-1. **Create a Bot:** Message `@BotFather` on Telegram, send `/newbot`, and copy the **API Token**.
-2. **Get your Chat ID:** Send a message to your new bot, then open `https://api.telegram.org/botYOUR_BOT_TOKEN/getUpdates` in your browser. Look for `"chat":{"id":123456789}`. Copy that numeric ID.
-3. **Add Secrets to GitHub:**
-   - Go to your repository **Settings** > **Secrets and variables** > **Actions**.
-   - Create a repository secret named `TELEGRAM_BOT_TOKEN` with your bot's token.
-   - Create a repository secret named `TELEGRAM_CHAT_ID` with your numeric chat ID.
+```bash
+export GH_TOKEN=your_github_token
+export REPOS_TO_SCAN="Scottcjn/rustchain-bounties,UnitOneAI/SecuritySkills"
+python scout_bounties.py
+```
 
----
+## License
 
-#### 🎮 Option C: Discord Channel Alerts
-The scout will push formatted alerts directly to a channel in your Discord server.
-
-1. **Create Webhook:** Go to your Discord server, click channel settings (gear icon) > **Integrations** > **Webhooks** > **Create Webhook**. Copy the Webhook URL.
-2. **Add Secrets to GitHub:**
-   - Go to your repository **Settings** > **Secrets and variables** > **Actions**.
-   - Create a repository secret named `DISCORD_WEBHOOK_URL` with your webhook URL.
-
----
-
-## 🧪 Triggering Manually
-You can test the setup immediately without waiting for the next hour:
-1. Go to your repository on GitHub.
-2. Click on the **Actions** tab.
-3. Select **Scout Active Bounties Hourly** from the sidebar.
-4. Click the **Run workflow** dropdown and select **Run workflow**.
-
-Happy bounty hunting! 🚀
+MIT
